@@ -4,14 +4,18 @@ name: Publish @mittr/sdk-node
 # version segment must match package.json — the guard step below fails
 # the run if they drift, so a typo can't ship a wrong-versioned package.
 #
+# Auth: Trusted Publishing via GitHub OIDC. There is NO NPM_TOKEN
+# secret. npm authenticates this workflow by checking the OIDC token
+# GitHub presents against the Trusted Publisher policy on the
+# @mittr/sdk-node package (configured at
+# npmjs.com/package/@mittr/sdk-node/settings: org silvendynamics,
+# repo sdk-node, workflow release.yaml).
+#
 # Provenance: --provenance signs an OIDC attestation that lets npm
 # display a green "Provenance" badge linking the tarball back to this
-# workflow run. Requires `id-token: write`.
+# workflow run. Same id-token: write permission powers both.
 #
-# First publish must be done manually: create the @mittr org on npm,
-# generate a granular access token with publish rights on @mittr/*, save
-# it as the NPM_TOKEN secret, then `npm publish --access public` once
-# from sdks/node/ to claim the name. CI takes over from there.
+# First publish was done manually (Sep 2024). CI takes over for v0.1.1+.
 
 on:
   push:
@@ -73,8 +77,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.dry-run == true
         run: pnpm pack
 
-      - name: Publish
+      # Use `npm publish` instead of `pnpm publish` here: the OIDC
+      # flow that backs Trusted Publishing lives in the npm client and
+      # has the most reliable support there. pnpm builds the tarball
+      # in earlier steps; npm is just the publisher.
+      - name: Publish (Trusted Publishing via OIDC)
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry-run == false)
-        run: pnpm publish --access public --provenance --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
