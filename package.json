@@ -1,0 +1,52 @@
+{
+  "name": "@mittr/sdk-node",
+  "version": "0.1.0",
+  "description": "Official Node.js SDK for Mittr — webhook delivery",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/**/*.ts",
+    "!src/**/*.test.ts"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --import=tsx src/*.test.ts",
+    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/silvendynamics/sdk-node.git"
+  },
+  "homepage": "https://mittr.io",
+  "bugs": {
+    "url": "https://github.com/silvendynamics/sdk-node/issues"
+  },
+  "keywords": [
+    "mittr",
+    "webhook",
+    "webhooks",
+    "webhook-delivery",
+    "sdk"
+  ]
+}
