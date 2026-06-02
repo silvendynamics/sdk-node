@@ -73,9 +73,14 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      - name: Pack (dry-run)
+      # `npm publish --dry-run` performs the full publish flow — including
+      # the OIDC handshake with npm's Trusted Publisher service — but
+      # stops short of actually uploading the tarball. So this validates
+      # both the build pipeline AND the trust-policy config without
+      # consuming a version number.
+      - name: Publish (dry-run, validates OIDC)
         if: github.event_name == 'workflow_dispatch' && inputs.dry-run == true
-        run: pnpm pack
+        run: npm publish --dry-run --provenance --access public
 
       # Use `npm publish` instead of `pnpm publish` here: the OIDC
       # flow that backs Trusted Publishing lives in the npm client and
