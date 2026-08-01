@@ -1,7 +1,7 @@
 {
   "name": "@mittr/sdk-node",
-  "version": "0.1.0",
-  "description": "Official Node.js SDK for Mittr — webhook delivery",
+  "version": "0.2.0",
+  "description": "Official Node.js SDK for Mittr — webhooks, AI agent actions, and the audit trail over them",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -47,6 +47,8 @@
     "webhook",
     "webhooks",
     "webhook-delivery",
+    "ai-agents",
+    "mcp",
     "sdk"
   ]
 }

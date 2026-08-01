@@ -1,5 +1,13 @@
 // Public surface.
-export { Mittr, EventsResource, EndpointsResource, type MittrOptions } from "./client.js";
+export {
+  Mittr,
+  EventsResource,
+  EndpointsResource,
+  InboundResource,
+  SubAccountsResource,
+  LedgerResource,
+  type MittrOptions,
+} from "./client.js";
 export { MittrError } from "./error.js";
 export {
   verifyWebhook,
@@ -28,4 +36,24 @@ export type {
   ListEndpointsParams,
   Page,
   PaginationMeta,
+  AgentCorrelation,
+  BatchEventItem,
+  SendBatchInput,
+  BatchResult,
+  SubAccount,
+  CreateSubAccountInput,
+  UpdateSubAccountInput,
+  ListSubAccountsParams,
+  PortalCapability,
+  CreatePortalSessionInput,
+  PortalSessionToken,
+  PortalSession,
+  InboundEndpoint,
+  InboundStatus,
+  CreateInboundEndpointInput,
+  UpdateInboundEndpointInput,
+  ListInboundEndpointsParams,
+  LedgerEntry,
+  LedgerAttempt,
+  ListAgentActionsParams,
 } from "./types.js";

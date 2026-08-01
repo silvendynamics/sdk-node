@@ -2,6 +2,8 @@
 
 Official Node.js SDK for [Mittr](https://mittr.io) — a thin, typed wrapper around the REST API plus a webhook signature verifier.
 
+Mittr delivers the actions your software takes, whether your own code fires them, an agent decides them, or a provider sends them to you. This SDK covers both directions plus the audit trail over them.
+
 - Zero runtime dependencies (uses built-in `fetch` + `node:crypto`)
 - Node 18+
 - ESM, full TypeScript types
@@ -57,6 +59,76 @@ for await (const ev of mittr.events.iterate({ status: "failed" })) {
 ```
 
 Same shape on `mittr.endpoints.list()` / `mittr.endpoints.iterate()`.
+
+## Agent actions
+
+Tag a send with `agentRunId` and every action from that run becomes queryable as one unit, each with its delivery attempts inline. Untagged actions are delivered normally but never appear in the ledger.
+
+```ts
+await mittr.events.send({
+  eventType: "invoice.issued",
+  payload,
+  agentRunId: run.id,
+  agentMetadata: { framework: "langgraph", step: "notify" },
+});
+
+const { data } = await mittr.ledger.agentActions({ agentRunId: run.id });
+for (const action of data) {
+  console.log(action.destination, action.outcome, action.attemptCount);
+}
+```
+
+`sendBatch` applies run-level correlation to every item, so dispatching several actions at once doesn't mean repeating the id:
+
+```ts
+await mittr.events.sendBatch({
+  agentRunId: run.id,
+  events: actions.map((a) => ({
+    idempotencyKey: a.id,
+    destination: a.url,
+    payload: a.body,
+  })),
+});
+```
+
+## Your customers' endpoints
+
+If your product lets *your* users register webhook URLs, model each of them as a sub-account. They own their endpoints and events, so delivery history stays separate per customer and one can never read another's traffic.
+
+```ts
+const customer = await mittr.subAccounts.create({
+  externalId: user.id,   // your id — unique per workspace, so a retried signup is idempotent
+  name: user.company,
+});
+
+await mittr.endpoints.create({ url, eventTypes: ["invoice.*"] });
+```
+
+To let them manage it themselves, mint a scoped session and hand the token to their browser. Your backend never proxies their calls and they never hold a workspace API key:
+
+```ts
+const { token } = await mittr.subAccounts.createSession(customer.id, {
+  scope: ["endpoints:read", "endpoints:write", "events:read"],
+});
+```
+
+The token is single-use. The browser exchanges it once, which sets an httpOnly cookie, so the link can't be replayed out of a history. Revoke with `revokeAllSessions(id)` when a customer offboards.
+
+## Receiving webhooks from providers
+
+An inbound endpoint is a URL you hand to a third party. Mittr verifies the signature against that platform's scheme, stores the request either way, and fans the payload out to your endpoints.
+
+```ts
+const inbound = await mittr.inbound.create({
+  name: "Stripe",
+  pathSuffix: "stripe-prod",
+  source: "stripe",
+  sourceConfig: { signing_secret: process.env.STRIPE_WEBHOOK_SECRET! },
+  destinationIds: [endpoint.id],
+});
+```
+
+Omitting `sourceConfig` on `update` leaves the stored credentials alone, so renaming an endpoint never means resending the secret. Pass `{}` to clear them.
 
 ## Verifying inbound webhooks
 
@@ -128,6 +200,9 @@ mittr.events
   .get(id)                                    // GET  /api/v1/events/:id
   .replay(id)                                 // POST /api/v1/events/:id/replay
 
+mittr.events
+  .sendBatch(input)                           // POST /api/v1/events/batch
+
 mittr.endpoints
   .create(input)                              // POST   /api/v1/endpoints
   .list(params?)                              // GET    /api/v1/endpoints
@@ -135,6 +210,30 @@ mittr.endpoints
   .get(id)                                    // GET    /api/v1/endpoints/:id
   .update(id, input)                          // PATCH  /api/v1/endpoints/:id
   .delete(id)                                 // DELETE /api/v1/endpoints/:id
+
+mittr.inbound
+  .create(input)                              // POST   /api/v1/inbound-endpoints
+  .list(params?)                              // GET    /api/v1/inbound-endpoints
+  .iterate(params?)                           // async iterator across pages
+  .get(id)                                    // GET    /api/v1/inbound-endpoints/:id
+  .update(id, input)                          // PATCH  /api/v1/inbound-endpoints/:id
+  .delete(id)                                 // DELETE /api/v1/inbound-endpoints/:id
+  .presets()                                  // GET    /api/v1/inbound-presets
+
+mittr.subAccounts
+  .create(input)                              // POST   /api/v1/sub-accounts
+  .list(params?)                              // GET    /api/v1/sub-accounts
+  .iterate(params?)                           // async iterator (offset-paged)
+  .get(id)                                    // GET    /api/v1/sub-accounts/:id
+  .update(id, input)                          // PATCH  /api/v1/sub-accounts/:id
+  .deactivate(id)                             // DELETE /api/v1/sub-accounts/:id
+  .createSession(id, input?)                  // POST   /api/v1/sub-accounts/:id/sessions
+  .listSessions(id)                           // GET    /api/v1/sub-accounts/:id/sessions
+  .revokeSession(id, sessionId)               // DELETE /api/v1/sub-accounts/:id/sessions/:sid
+  .revokeAllSessions(id)                      // DELETE /api/v1/sub-accounts/:id/sessions
+
+mittr.ledger
+  .agentActions(params?)                      // GET /api/v1/ledger/agent-actions
 
 verifyWebhook(secret, headers, rawBody, { toleranceSeconds?, now? })
 ```
