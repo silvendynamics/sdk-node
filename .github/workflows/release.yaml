@@ -15,7 +15,8 @@ name: Publish @mittr/sdk-node
 # display a green "Provenance" badge linking the tarball back to this
 # workflow run. Same id-token: write permission powers both.
 #
-# First publish was done manually (Sep 2024). CI takes over for v0.1.1+.
+# The first publish (v0.1.0) was done manually; CI has never completed a
+# real publish, so the trust-policy config is unproven until one does.
 
 on:
   push:
@@ -50,6 +51,18 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: pnpm-lock.yaml
 
+      # Trusted Publishing is negotiated by the npm CLI, and the npm that
+      # ships inside the Node 22 image predates OIDC support. Without
+      # this, npm falls back to the placeholder NODE_AUTH_TOKEN that
+      # setup-node writes into .npmrc and the registry answers 404 (its
+      # standard "not authorised" for a scoped package). Printing the
+      # version keeps that failure diagnosable from the log alone.
+      - name: Upgrade npm for Trusted Publishing
+        run: |
+          echo "npm before: $(npm -v)"
+          npm install -g npm@latest
+          echo "npm after:  $(npm -v)"
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
@@ -73,12 +86,13 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      # `npm publish --dry-run` performs the full publish flow — including
-      # the OIDC handshake with npm's Trusted Publisher service — but
-      # stops short of actually uploading the tarball. So this validates
-      # both the build pipeline AND the trust-policy config without
-      # consuming a version number.
-      - name: Publish (dry-run, validates OIDC)
+      # `npm publish --dry-run` packs the tarball and reports what would
+      # be uploaded. It does NOT contact the registry, so it proves
+      # nothing about auth: a dry-run passes cleanly against a broken
+      # trust policy or an npm client with no OIDC support. Treat it as a
+      # packaging check only. v0.2.0 passed dry-run and then 404'd on the
+      # real publish, which is exactly this gap.
+      - name: Publish (dry-run, packaging only)
         if: github.event_name == 'workflow_dispatch' && inputs.dry-run == true
         run: npm publish --dry-run --provenance --access public
 
